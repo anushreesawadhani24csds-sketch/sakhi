@@ -1,0 +1,362 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile, safety preferences, and salted Journey PIN hash.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 0, "maxLength": 20 },
+        "city": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "pinHash": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "pinSalt": { "type": "string", "minLength": 0, "maxLength": 64 },
+        "locationSharingConsent": { "type": "boolean" },
+        "audioEvidenceConsent": { "type": "boolean" },
+        "checkInIntervalMinutes": { "type": "number" },
+        "gracePeriodSeconds": { "type": "number" },
+        "testModeEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "phone",
+        "city",
+        "pinHash",
+        "pinSalt",
+        "locationSharingConsent",
+        "audioEvidenceConsent",
+        "checkInIntervalMinutes",
+        "gracePeriodSeconds",
+        "testModeEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EmergencyContact": {
+      "title": "EmergencyContact",
+      "description": "Trusted emergency contact saved by the user (supports E.164 phone and primary/secondary roles).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "relationship": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "phone": { "type": "string", "minLength": 5, "maxLength": 20 },
+        "isPrimary": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "relationship", "phone", "isPrimary", "createdAt", "updatedAt"]
+    },
+    "EmergencyContactRecord": {
+      "title": "EmergencyContactRecord",
+      "description": "Top-level owner-scoped emergency contact storing E.164 phone number and primary/secondary designation.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "relationship": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "phone": { "type": "string", "minLength": 8, "maxLength": 20, "pattern": "^\\+[1-9]\\d{7,14}$" },
+        "contactRole": { "type": "string", "enum": ["primary", "secondary", "other"] },
+        "isPrimary": { "type": "boolean" },
+        "isTestContact": { "type": "boolean" },
+        "messengerHandle": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "relationship",
+        "phone",
+        "contactRole",
+        "isPrimary",
+        "isTestContact",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "JourneyRecord": {
+      "title": "JourneyRecord",
+      "description": "Tracked safe journey record with route classification and check-in counters.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "originLabel": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "destinationLabel": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "originLat": { "type": "number" },
+        "originLng": { "type": "number" },
+        "destLat": { "type": "number" },
+        "destLng": { "type": "number" },
+        "travelMode": { "type": "string", "enum": ["walking", "transit", "cab", "driving"] },
+        "selectedRouteId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "routeClassification": { "type": "string", "enum": ["GREEN", "ORANGE", "RED"] },
+        "routeSafetyScore": { "type": "number" },
+        "distanceKm": { "type": "number" },
+        "durationMin": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "completed", "sos_triggered", "cancelled"] },
+        "emergencyContactName": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "emergencyContactPhone": { "type": "string", "minLength": 0, "maxLength": 20 },
+        "checkInsConfirmed": { "type": "number" },
+        "checkInsUnconfirmed": { "type": "number" },
+        "lastLat": { "type": "number" },
+        "lastLng": { "type": "number" },
+        "startedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "originLabel",
+        "destinationLabel",
+        "originLat",
+        "originLng",
+        "destLat",
+        "destLng",
+        "travelMode",
+        "selectedRouteId",
+        "routeClassification",
+        "routeSafetyScore",
+        "distanceKm",
+        "durationMin",
+        "status",
+        "emergencyContactName",
+        "emergencyContactPhone",
+        "checkInsConfirmed",
+        "checkInsUnconfirmed",
+        "lastLat",
+        "lastLng",
+        "startedAt",
+        "updatedAt"
+      ]
+    },
+    "JourneyEvent": {
+      "title": "JourneyEvent",
+      "description": "Immutable journey lifecycle and safety check escalation audit event.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "journeyId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "eventType": {
+          "type": "string",
+          "enum": [
+            "journey_started",
+            "checkin_prompted",
+            "checkin_confirmed",
+            "checkin_missed",
+            "auto_escalation",
+            "manual_sos",
+            "journey_rerouted",
+            "journey_completed"
+          ]
+        },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "alertId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "details": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "journeyId", "eventType", "lat", "lng", "alertId", "details", "createdAt"]
+    },
+    "EmergencyAlert": {
+      "title": "EmergencyAlert",
+      "description": "Server-backed emergency SOS or automatic escalation alert record with idempotency.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "journeyId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "idempotencyKey": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "triggerSource": { "type": "string", "enum": ["manual_sos", "missed_checkin", "test_mode"] },
+        "isSimulation": { "type": "boolean" },
+        "status": {
+          "type": "string",
+          "enum": ["created", "dispatching", "submitted", "partially_failed", "delivered", "failed", "simulated"]
+        },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "locationSource": { "type": "string", "enum": ["gps", "last_known", "journey_origin", "unavailable"] },
+        "locationLabel": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "originLabel": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "destinationLabel": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "travelMode": { "type": "string", "minLength": 0, "maxLength": 32 },
+        "messageBody": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "contactCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "journeyId",
+        "idempotencyKey",
+        "triggerSource",
+        "isSimulation",
+        "status",
+        "userName",
+        "lat",
+        "lng",
+        "locationSource",
+        "locationLabel",
+        "originLabel",
+        "destinationLabel",
+        "travelMode",
+        "messageBody",
+        "contactCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "NotificationLog": {
+      "title": "NotificationLog",
+      "description": "Per-contact SMS/handoff delivery attempt and status transition history.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "alertId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "journeyId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "contactId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "contactName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "contactRole": { "type": "string", "enum": ["primary", "secondary", "other"] },
+        "phoneE164": { "type": "string", "minLength": 5, "maxLength": 20 },
+        "channel": { "type": "string", "enum": ["exotel_sms", "simulated", "native_sms_fallback", "native_tel"] },
+        "provider": { "type": "string", "enum": ["exotel", "sakhi_simulator", "device_handoff"] },
+        "providerMessageId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "submissionStatus": {
+          "type": "string",
+          "enum": ["pending", "submitted", "failed", "simulated", "handoff_opened"]
+        },
+        "deliveryStatus": {
+          "type": "string",
+          "enum": ["pending", "submitted", "delivered", "failed", "unknown", "simulated"]
+        },
+        "detailedStatus": { "type": "string", "minLength": 0, "maxLength": 160 },
+        "errorMessage": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "attemptCount": { "type": "number" },
+        "statusHistory": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "alertId",
+        "journeyId",
+        "contactId",
+        "contactName",
+        "contactRole",
+        "phoneE164",
+        "channel",
+        "provider",
+        "providerMessageId",
+        "submissionStatus",
+        "deliveryStatus",
+        "detailedStatus",
+        "errorMessage",
+        "attemptCount",
+        "statusHistory",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "JourneyFeedback": {
+      "title": "JourneyFeedback",
+      "description": "Post-journey subjective safety feedback used to adjust community route indicators.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "journeyId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "overallRating": { "type": "number" },
+        "routeAccuracy": { "type": "number" },
+        "streetLighting": { "type": "number" },
+        "publicActivity": { "type": "number" },
+        "uncomfortableExperience": { "type": "boolean" },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "routeAreaKey": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "journeyId",
+        "overallRating",
+        "routeAccuracy",
+        "streetLighting",
+        "publicActivity",
+        "uncomfortableExperience",
+        "notes",
+        "routeAreaKey",
+        "createdAt"
+      ]
+    },
+    "SosEventLog": {
+      "title": "SosEventLog",
+      "description": "Audit log of SOS activations, handoffs, queued offline notices, and safe simulations.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "journeyId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "triggerSource": { "type": "string", "enum": ["manual_sos", "missed_checkin", "test_mode"] },
+        "isSimulation": { "type": "boolean" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "deliveryStatus": { "type": "string", "enum": ["simulated", "handoff_opened", "queued_offline", "cancelled"] },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "journeyId",
+        "triggerSource",
+        "isSimulation",
+        "lat",
+        "lng",
+        "deliveryStatus",
+        "summary",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile, Journey PIN hash, and privacy/monitoring preferences."
+    },
+    "/users/{userId}/contacts/{contactId}": {
+      "schema": { "$ref": "#/entities/EmergencyContact" },
+      "description": "Legacy owner-only emergency contacts subcollection preserved for backward compatibility."
+    },
+    "/users/{userId}/journeys/{journeyId}": {
+      "schema": { "$ref": "#/entities/JourneyRecord" },
+      "description": "Legacy owner-only journey records subcollection preserved for backward compatibility."
+    },
+    "/users/{userId}/feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/JourneyFeedback" },
+      "description": "Owner-only journey safety feedback."
+    },
+    "/users/{userId}/sosLogs/{logId}": {
+      "schema": { "$ref": "#/entities/SosEventLog" },
+      "description": "Owner-only SOS event and simulation logs."
+    },
+    "/emergencyContacts/{contactId}": {
+      "schema": { "$ref": "#/entities/EmergencyContactRecord" },
+      "description": "Owner-scoped emergency contacts with E.164 phone numbers and primary/secondary roles."
+    },
+    "/journeys/{journeyId}": {
+      "schema": { "$ref": "#/entities/JourneyRecord" },
+      "description": "Owner-scoped tracked safe journeys."
+    },
+    "/journeyEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/JourneyEvent" },
+      "description": "Owner-scoped immutable journey lifecycle and escalation audit events."
+    },
+    "/emergencyAlerts/{alertId}": {
+      "schema": { "$ref": "#/entities/EmergencyAlert" },
+      "description": "Owner-scoped emergency alert records created atomically with idempotency."
+    },
+    "/notificationLogs/{logId}": {
+      "schema": { "$ref": "#/entities/NotificationLog" },
+      "description": "Owner-scoped per-contact SMS/dialer delivery logs and status history."
+    }
+  }
+}

@@ -1,0 +1,62 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Playfair Display", Georgia, serif;
+  --font-sans: "Poppins", system-ui, -apple-system, sans-serif;
+
+  --color-blush: #F8DDE5;
+  --color-rose: #E9A9BC;
+  --color-lavender: #DCCEF2;
+  --color-lilac: #BBA7DE;
+  --color-sage: #C9DFD1;
+  --color-cream: #FFF8F2;
+  --color-soft-grey: #F3F1F3;
+  --color-muted-text: #817780;
+  --color-dark-text: #514650;
+  --color-coral: #E85D68;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: "Poppins", system-ui, -apple-system, sans-serif;
+    background-color: #FFF8F2;
+    color: #514650;
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, .font-display {
+    font-family: "Playfair Display", Georgia, serif;
+    text-wrap: balance;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom soft pastel Leaflet styling */
+.leaflet-container {
+  font-family: "Poppins", system-ui, sans-serif;
+  background-color: #F3F1F3;
+  z-index: 1;
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 16px;
+  background-color: #FFFFFF;
+  color: #514650;
+  box-shadow: 0 10px 25px -5px rgba(81, 70, 80, 0.12);
+}
+
+.leaflet-popup-tip {
+  background-color: #FFFFFF;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

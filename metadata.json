@@ -1,0 +1,6 @@
+{
+  "name": "SAKHI — Smart Women Safety & Journey Protection",
+  "description": "A calm, reliable women's safety companion featuring intelligent route evaluation, Journey PIN protection, periodic safety confirmations, emergency SOS escalation, nearby safety services, and an AI safety assistant.",
+  "requestFramePermissions": ["geolocation", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

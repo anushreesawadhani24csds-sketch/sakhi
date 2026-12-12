@@ -1,0 +1,496 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidE164(phone) {
+      return phone is string && phone.size() >= 8 && phone.size() <= 20 && phone.matches('^\\+[1-9][0-9]{7,14}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function userExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'email', 'phone', 'city',
+          'pinHash', 'pinSalt', 'locationSharingConsent', 'audioEvidenceConsent',
+          'checkInIntervalMinutes', 'gracePeriodSeconds', 'testModeEnabled',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'phone', 'city',
+          'pinHash', 'pinSalt', 'locationSharingConsent', 'audioEvidenceConsent',
+          'checkInIntervalMinutes', 'gracePeriodSeconds', 'testModeEnabled',
+          'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId && data.uid.size() <= 128
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 120
+        && data.phone is string && data.phone.size() <= 20
+        && data.city is string && data.city.size() <= 80
+        && data.pinHash is string && data.pinHash.size() <= 128
+        && data.pinSalt is string && data.pinSalt.size() <= 64
+        && data.locationSharingConsent is bool
+        && data.audioEvidenceConsent is bool
+        && data.checkInIntervalMinutes is number && data.checkInIntervalMinutes >= 1 && data.checkInIntervalMinutes <= 60
+        && data.gracePeriodSeconds is number && data.gracePeriodSeconds >= 10 && data.gracePeriodSeconds <= 120
+        && data.testModeEnabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidContact(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'relationship', 'phone', 'isPrimary', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'name', 'relationship', 'phone', 'isPrimary', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.relationship is string && data.relationship.size() >= 1 && data.relationship.size() <= 40
+        && data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 20
+        && data.isPrimary is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTopEmergencyContact(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'relationship', 'phone', 'contactRole',
+          'isPrimary', 'isTestContact', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'relationship', 'phone', 'contactRole',
+          'isPrimary', 'isTestContact', 'messengerHandle', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.relationship is string && data.relationship.size() >= 1 && data.relationship.size() <= 40
+        && isValidE164(data.phone)
+        && data.contactRole in ['primary', 'secondary', 'other']
+        && data.isPrimary is bool
+        && data.isTestContact is bool
+        && (!('messengerHandle' in data) || (data.messengerHandle is string && data.messengerHandle.size() <= 80 && data.messengerHandle.matches('^[a-zA-Z0-9._-]{0,80}$')))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidJourney(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'originLabel', 'destinationLabel',
+          'originLat', 'originLng', 'destLat', 'destLng',
+          'travelMode', 'selectedRouteId', 'routeClassification', 'routeSafetyScore',
+          'distanceKm', 'durationMin', 'status',
+          'emergencyContactName', 'emergencyContactPhone',
+          'checkInsConfirmed', 'checkInsUnconfirmed', 'lastLat', 'lastLng',
+          'startedAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'originLabel', 'destinationLabel',
+          'originLat', 'originLng', 'destLat', 'destLng',
+          'travelMode', 'selectedRouteId', 'routeClassification', 'routeSafetyScore',
+          'distanceKm', 'durationMin', 'status',
+          'emergencyContactName', 'emergencyContactPhone',
+          'checkInsConfirmed', 'checkInsUnconfirmed', 'lastLat', 'lastLng',
+          'startedAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128
+        && data.originLabel is string && data.originLabel.size() >= 1 && data.originLabel.size() <= 160
+        && data.destinationLabel is string && data.destinationLabel.size() >= 1 && data.destinationLabel.size() <= 160
+        && data.originLat is number && data.originLat >= -90 && data.originLat <= 90
+        && data.originLng is number && data.originLng >= -180 && data.originLng <= 180
+        && data.destLat is number && data.destLat >= -90 && data.destLat <= 90
+        && data.destLng is number && data.destLng >= -180 && data.destLng <= 180
+        && data.travelMode in ['walking', 'transit', 'cab', 'driving']
+        && data.selectedRouteId is string && data.selectedRouteId.size() >= 1 && data.selectedRouteId.size() <= 64
+        && data.routeClassification in ['GREEN', 'ORANGE', 'RED']
+        && data.routeSafetyScore is number && data.routeSafetyScore >= 0 && data.routeSafetyScore <= 100
+        && data.distanceKm is number && data.distanceKm >= 0 && data.distanceKm <= 2000
+        && data.durationMin is number && data.durationMin >= 1 && data.durationMin <= 1440
+        && data.status in ['active', 'completed', 'sos_triggered', 'cancelled']
+        && data.emergencyContactName is string && data.emergencyContactName.size() <= 80
+        && data.emergencyContactPhone is string && data.emergencyContactPhone.size() <= 20
+        && data.checkInsConfirmed is number && data.checkInsConfirmed >= 0 && data.checkInsConfirmed <= 500
+        && data.checkInsUnconfirmed is number && data.checkInsUnconfirmed >= 0 && data.checkInsUnconfirmed <= 500
+        && data.lastLat is number && data.lastLat >= -90 && data.lastLat <= 90
+        && data.lastLng is number && data.lastLng >= -180 && data.lastLng <= 180
+        && data.startedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidJourneyEvent(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'journeyId', 'eventType', 'lat', 'lng', 'alertId', 'details', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'journeyId', 'eventType', 'lat', 'lng', 'alertId', 'details', 'createdAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128
+        && data.journeyId is string && data.journeyId.size() <= 128
+        && (data.journeyId == '' || isValidId(data.journeyId))
+        && data.eventType in [
+          'journey_started', 'checkin_prompted', 'checkin_confirmed', 'checkin_missed',
+          'auto_escalation', 'manual_sos', 'journey_rerouted', 'journey_completed'
+        ]
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && data.alertId is string && data.alertId.size() <= 128
+        && (data.alertId == '' || isValidId(data.alertId))
+        && data.details is string && data.details.size() >= 1 && data.details.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
+    function isValidEmergencyAlert(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'journeyId', 'idempotencyKey', 'triggerSource', 'isSimulation',
+          'status', 'userName', 'lat', 'lng', 'locationSource', 'locationLabel',
+          'originLabel', 'destinationLabel', 'travelMode', 'messageBody',
+          'contactCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'journeyId', 'idempotencyKey', 'triggerSource', 'isSimulation',
+          'status', 'userName', 'lat', 'lng', 'locationSource', 'locationLabel',
+          'originLabel', 'destinationLabel', 'travelMode', 'messageBody',
+          'contactCount', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128
+        && data.journeyId is string && data.journeyId.size() <= 128
+        && (data.journeyId == '' || isValidId(data.journeyId))
+        && isValidId(data.idempotencyKey)
+        && data.triggerSource in ['manual_sos', 'missed_checkin', 'test_mode']
+        && data.isSimulation is bool
+        && data.status in ['created', 'dispatching', 'submitted', 'partially_failed', 'delivered', 'failed', 'simulated']
+        && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && data.locationSource in ['gps', 'last_known', 'journey_origin', 'unavailable']
+        && data.locationLabel is string && data.locationLabel.size() <= 200
+        && data.originLabel is string && data.originLabel.size() <= 160
+        && data.destinationLabel is string && data.destinationLabel.size() <= 160
+        && data.travelMode is string && data.travelMode.size() <= 32
+        && data.messageBody is string && data.messageBody.size() >= 1 && data.messageBody.size() <= 1000
+        && data.contactCount is number && data.contactCount >= 0 && data.contactCount <= 20
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotificationLog(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'alertId', 'journeyId', 'contactId', 'contactName', 'contactRole',
+          'phoneE164', 'channel', 'provider', 'providerMessageId', 'submissionStatus',
+          'deliveryStatus', 'detailedStatus', 'errorMessage', 'attemptCount',
+          'statusHistory', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'alertId', 'journeyId', 'contactId', 'contactName', 'contactRole',
+          'phoneE164', 'channel', 'provider', 'providerMessageId', 'submissionStatus',
+          'deliveryStatus', 'detailedStatus', 'errorMessage', 'attemptCount',
+          'statusHistory', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128
+        && isValidId(data.alertId)
+        && data.journeyId is string && data.journeyId.size() <= 128
+        && data.contactId is string && data.contactId.size() <= 128
+        && data.contactName is string && data.contactName.size() >= 1 && data.contactName.size() <= 80
+        && data.contactRole in ['primary', 'secondary', 'other']
+        && data.phoneE164 is string && data.phoneE164.size() >= 5 && data.phoneE164.size() <= 20
+        && data.channel in ['exotel_sms', 'simulated', 'native_sms_fallback', 'native_tel']
+        && data.provider in ['exotel', 'sakhi_simulator', 'device_handoff']
+        && data.providerMessageId is string && data.providerMessageId.size() <= 128
+        && data.submissionStatus in ['pending', 'submitted', 'failed', 'simulated', 'handoff_opened']
+        && data.deliveryStatus in ['pending', 'submitted', 'delivered', 'failed', 'unknown', 'simulated']
+        && data.detailedStatus is string && data.detailedStatus.size() <= 160
+        && data.errorMessage is string && data.errorMessage.size() <= 300
+        && data.attemptCount is number && data.attemptCount >= 0 && data.attemptCount <= 20
+        && data.statusHistory is list && data.statusHistory.size() >= 1 && data.statusHistory.size() <= 15 && data.statusHistory[0] is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFeedback(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'journeyId', 'overallRating', 'routeAccuracy',
+          'streetLighting', 'publicActivity', 'uncomfortableExperience',
+          'notes', 'routeAreaKey', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'journeyId', 'overallRating', 'routeAccuracy',
+          'streetLighting', 'publicActivity', 'uncomfortableExperience',
+          'notes', 'routeAreaKey', 'createdAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128
+        && isValidId(data.journeyId)
+        && data.overallRating is number && data.overallRating >= 1 && data.overallRating <= 5
+        && data.routeAccuracy is number && data.routeAccuracy >= 1 && data.routeAccuracy <= 5
+        && data.streetLighting is number && data.streetLighting >= 1 && data.streetLighting <= 5
+        && data.publicActivity is number && data.publicActivity >= 1 && data.publicActivity <= 5
+        && data.uncomfortableExperience is bool
+        && data.notes is string && data.notes.size() <= 500
+        && data.routeAreaKey is string && data.routeAreaKey.size() >= 1 && data.routeAreaKey.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSosLog(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'journeyId', 'triggerSource', 'isSimulation',
+          'lat', 'lng', 'deliveryStatus', 'summary', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'journeyId', 'triggerSource', 'isSimulation',
+          'lat', 'lng', 'deliveryStatus', 'summary', 'createdAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128
+        && data.journeyId is string && data.journeyId.size() <= 128
+        && data.triggerSource in ['manual_sos', 'missed_checkin', 'test_mode']
+        && data.isSimulation is bool
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && data.deliveryStatus in ['simulated', 'handoff_opened', 'queued_offline', 'cancelled']
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
+    // --- Top-Level Phase 3 Collections ---
+    match /emergencyContacts/{contactId} {
+      allow get: if isValidId(contactId) && isVerified() && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(contactId)
+        && isVerified()
+        && isValidTopEmergencyContact(incoming(), request.auth.uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(contactId)
+        && isVerified()
+        && existing().ownerId == request.auth.uid
+        && isValidTopEmergencyContact(incoming(), request.auth.uid)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'relationship', 'phone', 'contactRole', 'isPrimary', 'isTestContact', 'messengerHandle', 'updatedAt'
+        ]);
+      allow delete: if isValidId(contactId) && isVerified() && existing().ownerId == request.auth.uid;
+    }
+
+    match /journeys/{journeyId} {
+      allow get: if isValidId(journeyId) && isVerified() && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(journeyId)
+        && isVerified()
+        && isValidJourney(incoming(), request.auth.uid)
+        && incoming().status == 'active'
+        && incoming().startedAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(journeyId)
+        && isVerified()
+        && existing().ownerId == request.auth.uid
+        && existing().status == 'active'
+        && isValidJourney(incoming(), request.auth.uid)
+        && incoming().ownerId == existing().ownerId
+        && incoming().startedAt == existing().startedAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['lastLat', 'lastLng', 'checkInsConfirmed', 'checkInsUnconfirmed', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['status', 'lastLat', 'lastLng', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['selectedRouteId', 'routeClassification', 'routeSafetyScore', 'distanceKm', 'durationMin', 'updatedAt'])
+        );
+      allow delete: if false;
+    }
+
+    match /journeyEvents/{eventId} {
+      allow get: if isValidId(eventId) && isVerified() && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(eventId)
+        && isVerified()
+        && isValidJourneyEvent(incoming(), request.auth.uid)
+        && incoming().createdAt == request.time
+        && (
+          incoming().journeyId == ''
+          || (
+            existsAfter(/databases/$(database)/documents/journeys/$(incoming().journeyId))
+            && getAfter(/databases/$(database)/documents/journeys/$(incoming().journeyId)).data.ownerId == request.auth.uid
+          )
+          || (
+            existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)/journeys/$(incoming().journeyId))
+            && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/journeys/$(incoming().journeyId)).data.ownerId == request.auth.uid
+          )
+        );
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    match /emergencyAlerts/{alertId} {
+      allow get: if isValidId(alertId) && isVerified() && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(alertId)
+        && isVerified()
+        && isValidEmergencyAlert(incoming(), request.auth.uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(alertId)
+        && isVerified()
+        && existing().ownerId == request.auth.uid
+        && !(existing().status in ['delivered', 'simulated'])
+        && isValidEmergencyAlert(incoming(), request.auth.uid)
+        && incoming().ownerId == existing().ownerId
+        && incoming().idempotencyKey == existing().idempotencyKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'contactCount', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /notificationLogs/{logId} {
+      allow get: if isValidId(logId) && isVerified() && existing().ownerId == request.auth.uid;
+      allow list: if isVerified() && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(logId)
+        && isVerified()
+        && isValidNotificationLog(incoming(), request.auth.uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/emergencyAlerts/$(incoming().alertId))
+        && getAfter(/databases/$(database)/documents/emergencyAlerts/$(incoming().alertId)).data.ownerId == request.auth.uid;
+      allow update: if isValidId(logId)
+        && isVerified()
+        && existing().ownerId == request.auth.uid
+        && isValidNotificationLog(incoming(), request.auth.uid)
+        && incoming().ownerId == existing().ownerId
+        && incoming().alertId == existing().alertId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'providerMessageId', 'submissionStatus', 'deliveryStatus',
+          'detailedStatus', 'errorMessage', 'attemptCount', 'statusHistory', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // --- Existing User Profile & Preserved Subcollection Rules ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'city', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['pinHash', 'pinSalt', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'locationSharingConsent', 'audioEvidenceConsent',
+            'checkInIntervalMinutes', 'gracePeriodSeconds', 'testModeEnabled', 'updatedAt'
+          ])
+        );
+      allow delete: if false;
+
+      match /contacts/{contactId} {
+        allow get: if isValidId(userId) && isValidId(contactId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(contactId)
+          && isOwner(userId)
+          && isValidContact(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userExists(userId);
+        allow update: if isValidId(userId) && isValidId(contactId)
+          && isOwner(userId)
+          && isValidContact(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'relationship', 'phone', 'isPrimary', 'updatedAt'])
+          && userExists(userId);
+        allow delete: if isValidId(userId) && isValidId(contactId) && isOwner(userId);
+      }
+
+      match /journeys/{journeyId} {
+        allow get: if isValidId(userId) && isValidId(journeyId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(journeyId)
+          && isOwner(userId)
+          && isValidJourney(incoming(), userId)
+          && incoming().status == 'active'
+          && incoming().startedAt == request.time
+          && incoming().updatedAt == request.time
+          && userExists(userId);
+        allow update: if isValidId(userId) && isValidId(journeyId)
+          && isOwner(userId)
+          && existing().status == 'active'
+          && isValidJourney(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().startedAt == existing().startedAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['lastLat', 'lastLng', 'checkInsConfirmed', 'checkInsUnconfirmed', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['status', 'lastLat', 'lastLng', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['selectedRouteId', 'routeClassification', 'routeSafetyScore', 'distanceKm', 'durationMin', 'updatedAt'])
+          )
+          && userExists(userId);
+        allow delete: if false;
+      }
+
+      match /feedback/{feedbackId} {
+        allow get: if isValidId(userId) && isValidId(feedbackId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(feedbackId)
+          && isOwner(userId)
+          && isValidFeedback(incoming(), userId)
+          && incoming().createdAt == request.time
+          && userExists(userId)
+          && (
+            exists(/databases/$(database)/documents/users/$(userId)/journeys/$(incoming().journeyId))
+            || exists(/databases/$(database)/documents/journeys/$(incoming().journeyId))
+          );
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      match /sosLogs/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(logId)
+          && isOwner(userId)
+          && isValidSosLog(incoming(), userId)
+          && incoming().createdAt == request.time
+          && userExists(userId);
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+  }
+}
